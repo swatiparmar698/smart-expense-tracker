@@ -1,0 +1,23 @@
+# IDE files
+.metadata/
+.settings/
+.classpath
+.project
+.idea/
+*.iml
+
+# Java build files
+target/
+*.class
+
+# Logs
+*.log
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db

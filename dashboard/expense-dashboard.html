@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Expense Tracker</title>
+<style>
+  :root {
+    --ink: #1D2B53;
+    --paper: #F5F7FB;
+    --white: #FFFFFF;
+    --rule: #D3DBEA;
+    --muted: #5B6785;
+    --teal: #12806E;
+    --rose: #C23B4E;
+    --gold: #E0A526;
+    --sans: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .num { font-family: var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+
+  /* ---------- buttons and fields ---------- */
+  .btn {
+    border: 0; background: var(--ink); color: var(--white);
+    padding: 11px 18px; border-radius: 6px; cursor: pointer; font-weight: 600;
+  }
+  .btn:hover { background: #28397A; }
+  .btn[disabled] { opacity: .6; cursor: wait; }
+  .btn-quiet { white-space: nowrap; background: transparent; color: var(--ink); border: 1px solid var(--rule); font-weight: 500; padding: 7px 14px; }
+  .btn-quiet:hover { background: var(--white); }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .field { margin-bottom: 14px; }
+  input, select {
+    width: 100%; padding: 10px 12px; background: var(--white);
+    border: 1px solid #B9C4DA; border-radius: 6px;
+  }
+  .msg { font-size: 14px; min-height: 20px; margin-top: 10px; color: var(--muted); }
+  .msg.err { color: var(--rose); font-weight: 600; }
+  .msg.ok { color: var(--teal); font-weight: 600; }
+
+  /* ---------- sign in ---------- */
+  .auth { min-height: 100vh; display: grid; grid-template-columns: 1fr; }
+  .auth-side {
+    background: var(--ink); color: var(--white); padding: 40px 28px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
+  }
+  .auth-side h1 { font-family: var(--serif); font-size: 38px; line-height: 1.1; font-weight: 700; max-width: 12ch; }
+  .auth-side p { color: #C5CEE8; max-width: 38ch; }
+  .auth-side .svc { font-size: 14px; color: #A9B5D8; border-top: 1px solid #3A4A7C; padding-top: 14px; }
+  .auth-main { padding: 36px 28px; display: flex; align-items: center; justify-content: center; }
+  .auth-box { width: 100%; max-width: 380px; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--rule); margin-bottom: 22px; }
+  .tab {
+    background: none; border: 0; padding: 8px 0; cursor: pointer; color: var(--muted);
+    font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+  @media (min-width: 860px) {
+    .auth { grid-template-columns: 5fr 6fr; }
+    .auth-side { padding: 56px; }
+  }
+
+  /* ---------- dashboard ---------- */
+  .top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 22px; background: var(--white); border-bottom: 1px solid var(--rule);
+  }
+  .brand { font-family: var(--serif); font-weight: 700; font-size: 19px; }
+  .who { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); min-width: 0; }
+  .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px 60px; }
+
+  .month { padding: 34px 0 26px; border-bottom: 2px solid var(--ink); }
+  .month-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .spent { font-size: clamp(44px, 9vw, 72px); line-height: 1; font-weight: 700; }
+  .spent-label { color: var(--muted); margin-top: 6px; }
+  .limit-box { text-align: right; }
+  .limit-box .num { font-size: 26px; font-weight: 700; }
+  .limit-box p { color: var(--muted); font-size: 14px; }
+  .track { height: 16px; background: #E4E9F3; border-radius: 3px; margin-top: 22px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--teal); transition: width .5s ease; }
+  .fill.warn { background: var(--gold); }
+  .fill.over { background: var(--rose); }
+  .status-line { margin-top: 10px; font-weight: 600; }
+  .status-line.over { color: var(--rose); }
+
+  .cols { display: grid; grid-template-columns: 1fr; gap: 36px; padding-top: 30px; }
+  @media (min-width: 900px) { .cols { grid-template-columns: 340px 1fr; gap: 52px; } }
+  .block { padding-bottom: 28px; margin-bottom: 28px; border-bottom: 1px solid var(--rule); }
+  .block:last-child { border-bottom: 0; margin-bottom: 0; }
+  h2 { font-family: var(--serif); font-size: 21px; margin-bottom: 14px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  .cat-line { display: grid; grid-template-columns: 96px 1fr 76px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+  .cat-line .num { text-align: right; }
+  .cat-bar { height: 8px; background: #E4E9F3; border-radius: 2px; overflow: hidden; }
+  .cat-bar i { display: block; height: 100%; }
+
+  /* ledger */
+  .ledger { border-left: 2px solid rgba(194, 59, 78, .45); background: var(--white); border-top: 1px solid var(--rule); }
+  .entry {
+    display: grid; grid-template-columns: 62px 1fr auto; gap: 12px; align-items: baseline;
+    padding: 12px 14px; border-bottom: 1px solid var(--rule);
+  }
+  .entry .d { color: var(--muted); font-size: 14px; }
+  .entry .t { font-weight: 600; overflow-wrap: anywhere; }
+  .entry .c { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .entry .a { font-size: 19px; font-weight: 700; text-align: right; }
+  .empty { padding: 26px 16px; color: var(--muted); background: var(--white); border: 1px dashed #B9C4DA; }
+  .ledger-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  .alert-bar { padding: 14px 22px; font-weight: 600; text-align: center; color: var(--white); background: var(--rose); }
+  .alert-bar.warn { background: var(--gold); color: var(--ink); }
+
+  .form-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .acts { display: flex; gap: 16px; margin-top: 6px; }
+  .link-btn { background: none; border: 0; padding: 2px 0; color: var(--ink); text-decoration: underline; cursor: pointer; font-size: 13px; }
+  .link-btn.danger { color: var(--rose); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ================= SIGN IN ================= -->
+<main id="authScreen" class="auth">
+  <section class="auth-side">
+    <div>
+      <h1>Know where your money goes.</h1>
+      <p style="margin-top:16px">Add an expense and the AI picks its category. Cross your monthly budget and you get an alert.</p>
+    </div>
+    <p class="svc">Runs on your own microservices: gateway, auth, expense, AI and notification.</p>
+  </section>
+  <section class="auth-main">
+    <div class="auth-box">
+      <div class="tabs" role="tablist" aria-label="Account">
+        <button class="tab" id="tabLogin" role="tab" aria-selected="true" type="button">Log in</button>
+        <button class="tab" id="tabSignup" role="tab" aria-selected="false" type="button">Create account</button>
+      </div>
+
+      <form id="loginForm" novalidate>
+        <div class="field"><label for="liEmail">Email</label><input id="liEmail" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="liPass">Password</label><input id="liPass" type="password" autocomplete="current-password" required></div>
+        <button class="btn" id="liBtn" type="submit">Log in</button>
+      </form>
+
+      <form id="signupForm" novalidate hidden>
+        <div class="field"><label for="suName">Name</label><input id="suName" type="text" autocomplete="name" required></div>
+        <div class="field"><label for="suEmail">Email</label><input id="suEmail" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="suPass">Password</label><input id="suPass" type="password" autocomplete="new-password" required></div>
+        <button class="btn" id="suBtn" type="submit">Create account</button>
+      </form>
+
+      <p class="msg" id="authMsg" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+
+<!-- ================= DASHBOARD ================= -->
+<div id="appScreen" hidden>
+  <header class="top">
+    <span class="brand">Smart Expense Tracker</span>
+    <div class="who"><span id="whoEmail"></span><button class="btn btn-quiet" id="logoutBtn" type="button">Log out</button></div>
+  </header>
+  <div class="alert-bar" id="alertBar" role="alert" hidden></div>
+
+  <div class="wrap">
+    <section class="month" aria-labelledby="monthTitle">
+      <div class="month-head">
+        <div>
+          <p class="spent num" id="spentNum">0</p>
+          <p class="spent-label" id="monthTitle">spent this month</p>
+        </div>
+        <div class="limit-box" id="limitBox"></div>
+      </div>
+      <div class="track" aria-hidden="true"><div class="fill" id="fillBar"></div></div>
+      <p class="status-line" id="statusLine" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="cols">
+      <div>
+        <section class="block" aria-labelledby="addTitle">
+          <h2 id="addTitle">Add an expense</h2>
+          <form id="expForm" novalidate>
+            <div class="field"><label for="exTitle">What was it for?</label><input id="exTitle" type="text" placeholder="Zomato dinner" required></div>
+            <div class="row2">
+              <div class="field"><label for="exAmount">Amount (₹)</label><input id="exAmount" type="number" min="1" step="any" inputmode="decimal" required></div>
+              <div class="field"><label for="exDate">Date</label><input id="exDate" type="date"></div>
+            </div>
+            <div class="field">
+              <label for="exCat">Category</label>
+              <select id="exCat">
+                <option value="">Let the AI choose</option>
+                <option>Food</option><option>Travel</option><option>Bills</option>
+                <option>Shopping</option><option>Entertainment</option><option>Health</option><option>Other</option>
+              </select>
+            </div>
+            <div class="form-actions"><button class="btn" id="exBtn" type="submit">Add expense</button><button class="btn btn-quiet" id="exCancel" type="button" hidden>Cancel</button></div>
+            <p class="hint" id="exHint">Leave the date empty to use today.</p>
+          </form>
+          <p class="msg" id="exMsg" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="block" aria-labelledby="budTitle">
+          <h2 id="budTitle">Monthly budget</h2>
+          <form id="budForm" novalidate>
+            <div class="field"><label for="budLimit">Limit (₹)</label><input id="budLimit" type="number" min="1" step="any" inputmode="decimal" required></div>
+            <button class="btn" id="budBtn" type="submit">Save budget</button>
+          </form>
+          <p class="msg" id="budMsg" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="block" aria-labelledby="catTitle">
+          <h2 id="catTitle">Where it went this month</h2>
+          <div id="catList"></div>
+        </section>
+      </div>
+
+      <section aria-labelledby="ledTitle">
+        <h2 id="ledTitle">Ledger</h2>
+        <div id="ledger"></div>
+        <p class="msg" id="ledMsg" role="status" aria-live="polite"></p>
+        <p class="ledger-note" id="ledNote"></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Everything goes through the API gateway.
+  const API = "http://localhost:8080";
+
+  const $ = (id) => document.getElementById(id);
+  const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const COLORS = { Food: "#E0A526", Travel: "#2A6FDB", Bills: "#7B5CD6", Shopping: "#C23B4E", Entertainment: "#D9558F", Health: "#12806E", Other: "#6B7691" };
+
+  let token = null;
+  let email = "";
+
+  /* ---------- small helpers ---------- */
+  function store(key, value) { try { if (value === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, value); } catch (e) {} }
+  function recall(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+
+  function say(el, text, kind) {
+    el.textContent = text || "";
+    el.className = "msg" + (kind ? " " + kind : "");
+  }
+
+  function parseJwt(t) {
+    try {
+      const part = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const json = decodeURIComponent(atob(part).split("").map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join(""));
+      return JSON.parse(json);
+    } catch (e) { return null; }
+  }
+
+  function acceptToken(t) {
+    const payload = parseJwt(t);
+    if (!payload) return false;
+    if (payload.exp && payload.exp * 1000 < Date.now()) return false;
+    token = t;
+    email = payload.sub || "";
+    store("token", t);
+    return true;
+  }
+
+  function colorOf(cat) { return COLORS[cat] || COLORS.Other; }
+
+  const now = new Date();
+  const monthKey = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  const monthName = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+
+  function shortDate(iso) {
+    const p = (iso || "").split("-");
+    if (p.length !== 3) return "";
+    return Number(p[2]) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(p[1]) - 1];
+  }
+
+  async function api(path, options) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = "Bearer " + token;
+    let res;
+    try {
+      res = await fetch(API + path, Object.assign({}, options, { headers }));
+    } catch (e) {
+      throw new Error("Cannot reach the gateway at " + API + ". Start discovery-server, auth-service, expense-service and api-gateway, then try again.");
+    }
+    if (token && (res.status === 401 || res.status === 403)) {
+      logout("Your session ended. Log in again.");
+      throw new Error("Session ended");
+    }
+    return res;
+  }
+
+  /* ---------- screens ---------- */
+  function showAuth(note, kind) {
+    $("appScreen").hidden = true;
+    $("authScreen").hidden = false;
+    say($("authMsg"), note || "", kind);
+  }
+
+  function showApp() {
+    $("authScreen").hidden = true;
+    $("appScreen").hidden = false;
+    $("whoEmail").textContent = email;
+    $("monthTitle").textContent = "spent in " + monthName;
+    loadAll();
+  }
+
+  function logout(note) {
+    token = null; email = "";
+    store("token", null);
+    resetForm();
+    showAuth(note, note ? "err" : "");
+  }
+
+  function pickTab(which) {
+    const login = which === "login";
+    $("tabLogin").setAttribute("aria-selected", String(login));
+    $("tabSignup").setAttribute("aria-selected", String(!login));
+    $("loginForm").hidden = !login;
+    $("signupForm").hidden = login;
+    say($("authMsg"), "");
+  }
+
+  /* ---------- auth ---------- */
+  $("tabLogin").addEventListener("click", () => pickTab("login"));
+  $("tabSignup").addEventListener("click", () => pickTab("signup"));
+  $("logoutBtn").addEventListener("click", () => logout(""));
+
+  $("loginForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = $("liBtn");
+    const e = $("liEmail").value.trim();
+    const p = $("liPass").value;
+    if (!e || !p) { say($("authMsg"), "Enter your email and password.", "err"); return; }
+    btn.disabled = true; say($("authMsg"), "Logging in…");
+    try {
+      const res = await api("/auth/login", { method: "POST", body: JSON.stringify({ email: e, password: p }) });
+      if (!res.ok) { say($("authMsg"), "Email or password is wrong.", "err"); return; }
+      const data = await res.json();
+      if (!acceptToken(data.token)) { say($("authMsg"), "The server sent a token this page cannot read.", "err"); return; }
+      $("liPass").value = "";
+      showApp();
+    } catch (err) {
+      say($("authMsg"), err.message, "err");
+    } finally { btn.disabled = false; }
+  });
+
+  $("signupForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = $("suBtn");
+    const name = $("suName").value.trim();
+    const e = $("suEmail").value.trim();
+    const p = $("suPass").value;
+    if (!name || !e || !p) { say($("authMsg"), "Fill in your name, email and password.", "err"); return; }
+    btn.disabled = true; say($("authMsg"), "Creating your account…");
+    try {
+      const res = await api("/auth/signup", { method: "POST", body: JSON.stringify({ name, email: e, password: p }) });
+      const text = await res.text();
+      if (!res.ok) { say($("authMsg"), text || "Could not create the account.", "err"); return; }
+      pickTab("login");
+      $("liEmail").value = e;
+      say($("authMsg"), "Account created. Log in with your password.", "ok");
+    } catch (err) {
+      say($("authMsg"), err.message, "err");
+    } finally { btn.disabled = false; }
+  });
+
+  /* ---------- data ---------- */
+  let expenses = [];
+  let budget = null;
+
+  async function loadAll() {
+    say($("statusLine"), "");
+    $("statusLine").className = "status-line";
+    try {
+      const resE = await api("/expenses", { method: "GET" });
+      if (!resE.ok) throw new Error("Could not load expenses (status " + resE.status + ").");
+      expenses = await resE.json();
+
+      const resB = await api("/budgets", { method: "GET" });
+      if (resB.ok) {
+        budget = await resB.json();
+      } else if (resB.status === 404) {
+        const text = await resB.text();
+        if (text.indexOf("Budget not set") !== -1) {
+          budget = null;
+        } else {
+          budget = null;
+          throw new Error("The gateway has no route for /budgets. Add the /budgets route in api-gateway.");
+        }
+      } else {
+        throw new Error("Could not load the budget (status " + resB.status + ").");
+      }
+      render();
+    } catch (err) {
+      if (err.message !== "Session ended") {
+        render();
+        const s = $("statusLine");
+        s.textContent = err.message;
+        s.className = "status-line over";
+      }
+    }
+  }
+
+  function isOver() {
+    if (!budget || !(Number(budget.monthlyLimit) > 0)) return false;
+    const spent = monthExpenses().reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    return spent > Number(budget.monthlyLimit);
+  }
+
+  function monthExpenses() {
+    return expenses.filter((x) => (x.date || "").indexOf(monthKey) === 0);
+  }
+
+  function render() {
+    const mine = monthExpenses();
+    const spent = mine.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+    $("spentNum").textContent = money.format(spent);
+
+    const fill = $("fillBar");
+    const status = $("statusLine");
+    const box = $("limitBox");
+    box.textContent = "";
+
+    if (budget && Number(budget.monthlyLimit) > 0) {
+      const limit = Number(budget.monthlyLimit);
+      const pct = (spent / limit) * 100;
+      const big = document.createElement("p");
+      big.className = "num";
+      big.textContent = money.format(limit);
+      const small = document.createElement("p");
+      small.textContent = "monthly budget";
+      box.appendChild(big); box.appendChild(small);
+
+      fill.style.width = Math.min(pct, 100) + "%";
+      fill.className = "fill" + (pct > 100 ? " over" : pct >= 80 ? " warn" : "");
+      if (spent > limit) {
+        status.textContent = "You are " + money.format(spent - limit) + " over your budget.";
+        status.className = "status-line over";
+      } else {
+        status.textContent = money.format(limit - spent) + " left this month.";
+        status.className = "status-line";
+      }
+      $("budLimit").placeholder = String(limit);
+
+      const alertBar = $("alertBar");
+      if (spent > limit) {
+        alertBar.textContent = "Budget crossed: you have spent " + money.format(spent) + " against a limit of " + money.format(limit) + " in " + monthName + ". That is " + money.format(spent - limit) + " over.";
+        alertBar.className = "alert-bar";
+        alertBar.hidden = false;
+      } else if (pct >= 80) {
+        alertBar.textContent = "Careful: you have used " + Math.round(pct) + "% of this month's budget. " + money.format(limit - spent) + " left.";
+        alertBar.className = "alert-bar warn";
+        alertBar.hidden = false;
+      } else {
+        alertBar.hidden = true;
+      }
+    } else {
+      $("alertBar").hidden = true;
+      const small = document.createElement("p");
+      small.textContent = "No budget set yet";
+      box.appendChild(small);
+      fill.style.width = "0";
+      fill.className = "fill";
+      status.textContent = "Set a monthly limit to get an alert when you cross it.";
+      status.className = "status-line";
+    }
+
+    renderCategories(mine);
+    renderLedger();
+  }
+
+  function renderCategories(mine) {
+    const list = $("catList");
+    list.textContent = "";
+    const totals = {};
+    mine.forEach((x) => { const c = x.category || "Other"; totals[c] = (totals[c] || 0) + Number(x.amount || 0); });
+    const entries = Object.keys(totals).map((c) => [c, totals[c]]).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = "Nothing spent this month yet.";
+      list.appendChild(p);
+      return;
+    }
+    const max = entries[0][1];
+    entries.forEach(([cat, amt]) => {
+      const line = document.createElement("div"); line.className = "cat-line";
+      const name = document.createElement("span"); name.textContent = cat;
+      const bar = document.createElement("div"); bar.className = "cat-bar";
+      const inner = document.createElement("i");
+      inner.style.width = (amt / max) * 100 + "%";
+      inner.style.background = colorOf(cat);
+      bar.appendChild(inner);
+      const val = document.createElement("span"); val.className = "num"; val.textContent = money.format(amt);
+      line.appendChild(name); line.appendChild(bar); line.appendChild(val);
+      list.appendChild(line);
+    });
+  }
+
+  function renderLedger() {
+    const holder = $("ledger");
+    holder.textContent = "";
+    $("ledNote").textContent = "";
+    if (!expenses.length) {
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "No expenses yet. Add your first one on the left.";
+      holder.appendChild(d);
+      return;
+    }
+    const sorted = expenses.slice().sort((a, b) => {
+      if ((b.date || "") !== (a.date || "")) return (b.date || "") < (a.date || "") ? -1 : 1;
+      return (b.id || 0) - (a.id || 0);
+    });
+    const wrap = document.createElement("div");
+    wrap.className = "ledger";
+    sorted.forEach((x) => {
+      const row = document.createElement("div"); row.className = "entry";
+      const d = document.createElement("span"); d.className = "d"; d.textContent = shortDate(x.date);
+      const mid = document.createElement("div");
+      const t = document.createElement("div"); t.className = "t"; t.textContent = x.title || "(no title)";
+      const c = document.createElement("div"); c.className = "c";
+      const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = colorOf(x.category);
+      const cn = document.createElement("span"); cn.textContent = x.category || "Other";
+      c.appendChild(dot); c.appendChild(cn);
+      mid.appendChild(t); mid.appendChild(c);
+      const acts = document.createElement("div"); acts.className = "acts";
+      const eb = document.createElement("button"); eb.type = "button"; eb.className = "link-btn"; eb.textContent = "Edit";
+      eb.setAttribute("aria-label", "Edit " + (x.title || "expense"));
+      eb.addEventListener("click", () => startEdit(x));
+      const db = document.createElement("button"); db.type = "button"; db.className = "link-btn danger"; db.textContent = "Delete";
+      db.setAttribute("aria-label", "Delete " + (x.title || "expense"));
+      db.addEventListener("click", () => askDelete(db, x));
+      acts.appendChild(eb); acts.appendChild(db); mid.appendChild(acts);
+      const a = document.createElement("span"); a.className = "a num"; a.textContent = money.format(Number(x.amount || 0));
+      row.appendChild(d); row.appendChild(mid); row.appendChild(a);
+      wrap.appendChild(row);
+    });
+    holder.appendChild(wrap);
+    $("ledNote").textContent = expenses.length + (expenses.length === 1 ? " entry, newest first." : " entries, newest first.");
+  }
+
+  /* ---------- edit and delete ---------- */
+  let editingId = null;
+
+  function resetForm() {
+    editingId = null;
+    $("expForm").reset();
+    $("addTitle").textContent = "Add an expense";
+    $("exBtn").textContent = "Add expense";
+    $("exCancel").hidden = true;
+    $("exHint").textContent = "Leave the date empty to use today.";
+  }
+
+  function startEdit(x) {
+    editingId = x.id;
+    $("exTitle").value = x.title || "";
+    $("exAmount").value = x.amount;
+    $("exDate").value = x.date || "";
+    const known = Array.prototype.some.call($("exCat").options, (o) => o.value === x.category);
+    $("exCat").value = known ? x.category : "";
+    $("addTitle").textContent = "Edit expense";
+    $("exBtn").textContent = "Save changes";
+    $("exCancel").hidden = false;
+    $("exHint").textContent = "Change what you need. The category stays as it is unless you pick another one.";
+    say($("exMsg"), "");
+    $("addTitle").scrollIntoView({ block: "start" });
+    $("exTitle").focus();
+  }
+
+  $("exCancel").addEventListener("click", () => { resetForm(); say($("exMsg"), ""); });
+
+  function askDelete(btn, x) {
+    if (btn.dataset.armed === "1") { deleteExpense(x.id); return; }
+    btn.dataset.armed = "1";
+    btn.textContent = "Confirm delete";
+    setTimeout(() => {
+      if (btn.isConnected) { btn.dataset.armed = ""; btn.textContent = "Delete"; }
+    }, 3500);
+  }
+
+  async function deleteExpense(id) {
+    say($("ledMsg"), "Deleting…");
+    try {
+      const res = await api("/expenses/" + id, { method: "DELETE" });
+      if (!res.ok) { say($("ledMsg"), "Could not delete the expense (status " + res.status + ").", "err"); return; }
+      if (editingId === id) resetForm();
+      await loadAll();
+      say($("ledMsg"), "Expense deleted.", "ok");
+    } catch (err) {
+      if (err.message !== "Session ended") say($("ledMsg"), err.message, "err");
+    }
+  }
+
+  /* ---------- add expense ---------- */
+  $("exCat").addEventListener("change", () => {
+    $("exHint").textContent = $("exCat").value
+      ? "Leave the date empty to use today."
+      : "The AI will pick the category. The first request can take up to a minute.";
+  });
+
+  $("expForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("exTitle").value.trim();
+    const amount = Number($("exAmount").value);
+    const cat = $("exCat").value;
+    const date = $("exDate").value;
+    if (!title) { say($("exMsg"), "Enter what the expense was for.", "err"); return; }
+    if (!(amount > 0)) { say($("exMsg"), "Enter an amount greater than 0.", "err"); return; }
+
+    const body = { title, amount };
+    if (cat) body.category = cat;
+    if (date) body.date = date;
+
+    const btn = $("exBtn");
+    const wasOver = isOver();
+    btn.disabled = true;
+    const editing = editingId;
+    say($("exMsg"), editing !== null ? "Saving changes…" : (cat ? "Saving…" : "Saving. The AI is choosing a category…"));
+    try {
+      const res = await api(editing !== null ? "/expenses/" + editing : "/expenses", { method: editing !== null ? "PUT" : "POST", body: JSON.stringify(body) });
+      if (!res.ok) { say($("exMsg"), "Could not save the expense (status " + res.status + ").", "err"); return; }
+      const saved = await res.json();
+      resetForm();
+      say($("exMsg"), editing !== null ? "Changes saved." : "Saved under " + (saved.category || "Other") + ".", "ok");
+      await loadAll();
+      if (editing === null && !wasOver && isOver()) {
+        say($("exMsg"), "Saved under " + (saved.category || "Other") + ". This pushed you over your monthly budget.", "err");
+      }
+    } catch (err) {
+      if (err.message !== "Session ended") say($("exMsg"), err.message, "err");
+    } finally { btn.disabled = false; }
+  });
+
+  /* ---------- budget ---------- */
+  $("budForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const limit = Number($("budLimit").value);
+    if (!(limit > 0)) { say($("budMsg"), "Enter a limit greater than 0.", "err"); return; }
+    const btn = $("budBtn");
+    btn.disabled = true; say($("budMsg"), "Saving…");
+    try {
+      const res = await api("/budgets", { method: "POST", body: JSON.stringify({ monthlyLimit: limit }) });
+      if (!res.ok) { say($("budMsg"), "Could not save the budget (status " + res.status + ").", "err"); return; }
+      $("budForm").reset();
+      say($("budMsg"), "Budget saved.", "ok");
+      await loadAll();
+    } catch (err) {
+      if (err.message !== "Session ended") say($("budMsg"), err.message, "err");
+    } finally { btn.disabled = false; }
+  });
+
+  /* ---------- start ---------- */
+  (function init() {
+    const saved = recall("token");
+    if (saved && acceptToken(saved)) showApp(); else showAuth("");
+  })();
+</script>
+</body>
+</html>
